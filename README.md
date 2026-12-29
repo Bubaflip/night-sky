@@ -1,6 +1,6 @@
 # Night Sky
 
-What can we see through a small telescope this evening? Shows whether the moon is up between sunset and 22:00 and whether the sky will be clear, for the next 8 evenings. A switch adds the planets.
+When can we see the moon through a small telescope? Shows the moon times and viewing conditions hour by hour from dusk to dawn, for the next 8 nights. Evenings up to 22:00 come first. A switch adds the planets.
 
 - Run: `python3 -m http.server 8741`, then open http://localhost:8741
 - Test: `node --test`

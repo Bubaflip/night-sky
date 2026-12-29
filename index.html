@@ -14,9 +14,9 @@
     <link rel="icon" type="image/png" href="icon-180.png">
     <link rel="apple-touch-icon" href="icon-180.png">
     <link rel="manifest" href="manifest.json">
-    <link rel="stylesheet" href="style.css?v=3">
-    <script src="vendor/astronomy.browser.min.js?v=3" defer></script>
-    <script src="app.js?v=3" type="module"></script>
+    <link rel="stylesheet" href="style.css?v=4">
+    <script src="vendor/astronomy.browser.min.js?v=4" defer></script>
+    <script src="app.js?v=4" type="module"></script>
 </head>
 <body>
     <main>
@@ -39,14 +39,14 @@
                     <span><img src="img/cloud-2.webp" alt=""><img class="storm" src="img/cloud-2-rain.webp" alt=""></span>
                     <span><img src="img/cloud-1.webp" alt=""><img class="storm" src="img/cloud-1-rain.webp" alt=""></span>
                 </div>
-                <input id="slot" type="range" min="0" value="0" aria-label="Time of the evening" hidden>
+                <input id="slot" type="range" min="0" value="0" aria-label="Time of the night" hidden>
                 <svg id="halo" viewBox="-195 -195 390 390" aria-hidden="true"></svg>
             </div>
             <h1 id="verdict"></h1>
             <p id="advice"></p>
             <dl id="moon-times" hidden></dl>
             <p id="hint" hidden>Slide around the circle to see each time</p>
-            <div id="targets" role="group" aria-label="What is up this evening"></div>
+            <div id="targets" role="group" aria-label="What is up this night"></div>
             <div id="start" hidden>
                 <button id="start-locate" type="button">Use my location</button>
                 <button id="start-search" type="button">Search for a city</button>
@@ -57,7 +57,7 @@
 
         <section id="ground">
             <label id="planets-row" hidden>Show planets too <input id="planets" type="checkbox" role="switch"></label>
-            <div id="nights" role="group" aria-label="Choose an evening"></div>
+            <div id="nights" role="group" aria-label="Choose a night"></div>
             <section id="hours" hidden>
                 <h2>Hour by hour</h2>
                 <p id="moon-phase"></p>

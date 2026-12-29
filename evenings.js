@@ -1,12 +1,12 @@
-import { bestIndex, scoreTarget } from './score.js?v=3';
+import { bestIndex, scoreTarget, verdictFor } from './score.js?v=4';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const SLOT = 30 * MINUTE;
 const EVENING_ENDS = 22;
 // Used only where the sun is already down all day.
 const POLAR_NIGHT_STARTS = 16;
+const POLAR_NIGHT_ENDS = 24 + 8;
 const EVENING_COUNT = 8;
 const CALENDAR_DAYS = 120;
 const PLANET_SEARCH_DAYS = 240;
@@ -62,16 +62,25 @@ const createCalendar = (astronomy, { latitude, longitude }, timezone) => {
         return sunset ? sunset.date.getTime() / 1000 : null;
     };
 
-    const slotTimes = (day) => {
-        const end = clockTime(day, EVENING_ENDS);
-        const sunset = sunsetOf(day);
-        const isDark = horizontal(astronomy, 'Sun', end, observer).altitude < 0;
-        if (!sunset && !isDark) return [];
-        // Waiting half an hour after sunset also keeps the telescope well away from the sun.
-        const start = sunset ? sunset + 30 * MINUTE : clockTime(day, POLAR_NIGHT_STARTS);
-        const first = Math.ceil(start / SLOT) * SLOT;
-        return Array.from({ length: Math.max(0, Math.floor((end - first) / SLOT)) }, (_, i) => first + i * SLOT);
+    // Half an hour before sunrise, which also keeps the telescope well away from the sun.
+    const dawnOf = (day) => {
+        const from = sunsetOf(day) ?? clockTime(day, EVENING_ENDS);
+        const sunrise = astronomy.SearchRiseSet('Sun', observer, 1, new Date(from * 1000), 1);
+        return sunrise ? sunrise.date.getTime() / 1000 - 30 * MINUTE : clockTime(day, POLAR_NIGHT_ENDS);
     };
+
+    // Every whole hour from half an hour after sunset until dawn.
+    const slotTimes = (day) => {
+        const evening = clockTime(day, EVENING_ENDS);
+        const sunset = sunsetOf(day);
+        const isDark = horizontal(astronomy, 'Sun', evening, observer).altitude < 0;
+        if (!sunset && !isDark) return [];
+        const start = sunset ? sunset + 30 * MINUTE : clockTime(day, POLAR_NIGHT_STARTS);
+        const first = evening - Math.floor((evening - start) / HOUR) * HOUR;
+        return Array.from({ length: Math.max(0, Math.floor((dawnOf(day) - first) / HOUR) + 1) }, (_, i) => first + i * HOUR);
+    };
+
+    const eveningTimes = (day) => slotTimes(day).filter((time) => time <= clockTime(day, EVENING_ENDS));
 
     const positionOf = (name, time) => {
         const { altitude, azimuth } = horizontal(astronomy, name, time, observer);
@@ -106,7 +115,7 @@ const createCalendar = (astronomy, { latitude, longitude }, timezone) => {
             .filter(({ altitude }) => altitude >= LOWEST);
     };
 
-    return { dayOf, noonOf, sunsetOf, moonTimes, positionOf, slotTimes, visibleAt, endOf: (day) => clockTime(day, EVENING_ENDS) };
+    return { dayOf, noonOf, sunsetOf, moonTimes, positionOf, slotTimes, eveningTimes, dawnOf, visibleAt, endOf: (day) => clockTime(day, EVENING_ENDS) };
 };
 
 const REQUIRED = ['cloudLow', 'cloudMid', 'cloudHigh', 'wind', 'humidity', 'rain'];
@@ -129,11 +138,27 @@ export const toHours = (hourly) =>
         }))
         .filter((hour) => REQUIRED.every((key) => hour[key] !== null));
 
-// This evening and the 7 after it, looking only for the named targets. Each has half-hour slots listing what is up, most rewarding first.
+const RANKS = { no: 0, maybe: 1, yes: 2 };
+const rankOf = (slot) => RANKS[verdictFor(slot?.score ?? 0)];
+
+// The best time up to 22:00, unless only a later one is worth it. Once the evening is over, every hour left counts.
+const chooseBest = (slots, ends) => {
+    const evening = slots.filter(({ time }) => time <= ends);
+    if (evening.length === 0) return { best: bestIndex(slots), isLate: false };
+    const early = bestIndex(evening);
+    const late = evening.length + bestIndex(slots.slice(evening.length));
+    const isLate =
+        rankOf(slots[late]) > rankOf(slots[early]) || (slots[early].score === 0 && slots[late]?.score > 0);
+    return { best: isLate ? late : early, isLate };
+};
+
+// Tonight and the 7 nights after it, looking only for the named targets. Each has hourly slots listing what is up, most rewarding first.
 export const buildEvenings = (astronomy, place, timezone, hours, now, names) => {
     const calendar = createCalendar(astronomy, place, timezone);
     const today = calendar.dayOf(now);
-    const firstDay = now >= calendar.endOf(today) ? today + 1 : today;
+    const lastSlot = calendar.slotTimes(today).at(-1);
+    const isOver = now >= (lastSlot === undefined ? calendar.endOf(today) : lastSlot + HOUR);
+    const firstDay = isOver ? today + 1 : today;
     const lastTime = hours.at(-1)?.time ?? 0;
 
     return Array.from({ length: EVENING_COUNT }, (_, i) => firstDay + i)
@@ -143,7 +168,7 @@ export const buildEvenings = (astronomy, place, timezone, hours, now, names) => 
             const phase = moonPhase(astronomy, middle);
             const slots = calendar
                 .slotTimes(day)
-                .filter((time) => time + SLOT > now)
+                .filter((time) => time + HOUR > now)
                 .map((time) => ({ time, weather: hours.find((hour) => hour.time <= time && time < hour.time + HOUR) }))
                 .filter(({ weather }) => weather)
                 .map(({ time, weather }) => {
@@ -154,14 +179,15 @@ export const buildEvenings = (astronomy, place, timezone, hours, now, names) => 
                     const positions = names.map((name) => calendar.positionOf(name, time));
                     return { time, weather, targets, positions, score: targets[0]?.score ?? 0 };
                 });
-            const best = bestIndex(slots);
+            const { best, isLate } = chooseBest(slots, calendar.endOf(day));
             return {
                 noon: calendar.noonOf(day),
-                ends: calendar.endOf(day),
+                dawn: calendar.dawnOf(day),
                 sunset: calendar.sunsetOf(day),
                 moon: calendar.moonTimes(day),
                 slots,
                 best,
+                isLate,
                 score: slots[best]?.score ?? 0,
                 hasTargets: slots.some(({ targets }) => targets.length > 0),
                 moonPhase: phase,
@@ -179,7 +205,7 @@ export const moonEvenings = (astronomy, place, timezone, now) => {
         .filter((day) => calendar.endOf(day) > now)
         .map((day) => ({ day, phase: moonPhase(astronomy, new Date((calendar.endOf(day) - 2 * HOUR) * 1000)) }))
         .filter(({ phase }) => phase >= GOOD_MOON.from && phase <= GOOD_MOON.to)
-        .filter(({ day }) => calendar.slotTimes(day).some((time) => calendar.visibleAt(time, ['Moon']).length > 0))
+        .filter(({ day }) => calendar.eveningTimes(day).some((time) => calendar.visibleAt(time, ['Moon']).length > 0))
         .reduce((runs, item) => {
             const last = runs.at(-1);
             return last?.at(-1).day === item.day - 1 ? [...runs.slice(0, -1), [...last, item]] : [...runs, [item]];
@@ -202,9 +228,9 @@ export const nextPlanet = (astronomy, place, timezone, now) => {
     const calendar = createCalendar(astronomy, place, timezone);
     const today = calendar.dayOf(now);
     const day = Array.from({ length: PLANET_SEARCH_DAYS }, (_, i) => today + i).find((candidate) =>
-        calendar.slotTimes(candidate).some((time) => calendar.visibleAt(time, ['Jupiter', 'Saturn']).length > 0)
+        calendar.eveningTimes(candidate).some((time) => calendar.visibleAt(time, ['Jupiter', 'Saturn']).length > 0)
     );
     if (day === undefined) return null;
-    const found = calendar.slotTimes(day).flatMap((time) => calendar.visibleAt(time, ['Jupiter', 'Saturn']));
+    const found = calendar.eveningTimes(day).flatMap((time) => calendar.visibleAt(time, ['Jupiter', 'Saturn']));
     return { name: found[0].name, noon: calendar.noonOf(day) };
 };

@@ -1,6 +1,6 @@
-import { getForecast, searchPlaces } from './api.js?v=3';
-import { ALL_TARGETS, buildEvenings, moonEvenings, moonPhase, nextPlanet, toHours } from './evenings.js?v=3';
-import { bestIndex, effectiveCloud, verdictFor } from './score.js?v=3';
+import { getForecast, searchPlaces } from './api.js?v=4';
+import { ALL_TARGETS, buildEvenings, moonEvenings, moonPhase, nextPlanet, toHours } from './evenings.js?v=4';
+import { bestIndex, effectiveCloud, verdictFor } from './score.js?v=4';
 
 const PLACE_KEY = 'night-sky:place';
 const PLANETS_KEY = 'night-sky:planets';
@@ -12,7 +12,6 @@ const CLOUD_THRESHOLDS = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
 
 const HALO = { radius: 160, smallest: 4.5, largest: 11.5, best: 19, maxStep: 21, maxSpread: 236 };
 const SWEEP_STEP_MS = 55;
-const SLOT_SECONDS = 30 * 60;
 const DROP_COUNT = 34;
 const RAIN_STARTS = 20;
 const RAIN_HEAVY = 80;
@@ -188,7 +187,7 @@ const showWeather = (cover, rain) => {
     );
 };
 
-// Angle of each half hour in degrees clockwise from the top, starting on the left.
+// Angle of each hour in degrees clockwise from the top, starting on the left.
 const haloAngles = (count) => {
     const step = count > 1 ? Math.min(HALO.maxStep, HALO.maxSpread / (count - 1)) : 0;
     return Array.from({ length: count }, (_, i) => (i - (count - 1) / 2) * step);
@@ -199,8 +198,8 @@ const onHalo = (angle, radius) => {
     return [Math.sin(radians) * radius, -Math.cos(radians) * radius].map((value) => value.toFixed(1));
 };
 
-const haloLabel = (angle, text) => {
-    const [x, y] = onHalo(angle, HALO.radius - 4);
+const haloLabel = (angle, text, radius = HALO.radius - 4) => {
+    const [x, y] = onHalo(angle, radius);
     return svg('text', { x, y, dy: 5 }, text);
 };
 
@@ -250,6 +249,7 @@ const showHalo = ({ slots, best }) => {
         }, [])
         .map((run) => arc(angles[run[0]] - 0.1, angles[run.at(-1)] + 0.1, { class: 'window' }));
     const edge = angles.at(-1);
+    const midnight = slots.findIndex(({ time }) => state.clock(time) === '00:00');
     return $('halo').replaceChildren(
         ...windows,
         ...beads,
@@ -257,9 +257,10 @@ const showHalo = ({ slots, best }) => {
         ...(slots.length > 2
             ? [
                   haloLabel(-edge - 16, state.clock(slots[0].time)),
-                  haloLabel(edge + 16, state.clock(slots.at(-1).time + SLOT_SECONDS)),
+                  haloLabel(edge + 16, state.clock(slots.at(-1).time)),
               ]
             : []),
+        ...(midnight > 0 && midnight < slots.length - 1 && midnight !== best ? [haloLabel(angles[midnight], '00:00', HALO.radius + 27)] : []),
         svg('text', { id: 'chosen-time', y: 154 }),
         svg('text', { id: 'chosen-note', y: 174 }),
         arc(-edge - 6, edge + 6, { class: 'grip' })
@@ -328,14 +329,12 @@ const showTargets = (evening) => {
 // One row per hour of forecast, showing where the chosen target is.
 const showTable = ({ slots }) => {
     const name = state.target ?? 'Moon';
-    const chosen = slots[state.slot]?.weather;
-    const rows = slots.filter(({ weather }, i) => weather !== slots[i - 1]?.weather);
     $('table').replaceChildren(
         el('table', [
             el('thead', el('tr', ['Time', 'View', name, 'Cloud', 'Rain', 'Wind', 'Temp'].map((text) => el('th', text, { scope: 'col' })))),
-            el('tbody', rows.map(({ time, weather, positions }) => {
-                // The better half of the hour counts.
-                const score = Math.max(...slots.filter((slot) => slot.weather === weather).map((slot) => scoreAt(slot, name)));
+            el('tbody', slots.map((slot, i) => {
+                const { time, weather, positions } = slot;
+                const score = scoreAt(slot, name);
                 const verdict = verdictFor(score);
                 return el('tr', [
                     el('th', state.clock(time), { scope: 'row' }),
@@ -347,7 +346,7 @@ const showTable = ({ slots }) => {
                         windText(weather),
                         weather.temperature === null ? '–' : `${Math.round(weather.temperature)}°`,
                     ].map((cell) => el('td', cell)),
-                ], { className: `${verdict}${weather === chosen ? ' chosen' : ''}` });
+                ], { className: `${verdict}${i === state.slot ? ' chosen' : ''}` });
             })),
         ])
     );
@@ -391,25 +390,25 @@ const eveningName = (index) => (index === 0 ? 'Tonight' : state.dates.weekday(st
 
 const nextYes = (from) => {
     const index = state.evenings.findIndex(({ score }, i) => i > from && verdictFor(score) === 'yes');
-    if (index !== -1) return `Next good evening: ${eveningName(index)}`;
+    if (index !== -1) return `Next good night: ${eveningName(index)}`;
     const next = state.upcoming.moons.find(({ start }) => start > state.evenings.at(-1).noon);
     const isMoonDue = state.upcoming.moons[0]?.start <= state.evenings.at(-1).noon;
     return next && !isMoonDue && !hasPlanets()
         ? `Next good moon evening: ${state.dates.day(next.start)}`
-        : 'No clear evening in the forecast yet';
+        : 'No clear night in the forecast yet';
 };
 
 // Adds the weekday when a time falls on another date than the evening itself.
 const eveningTime = (time, { noon }) =>
     state.dates.day(time) === state.dates.day(noon) ? state.clock(time) : `${state.dates.short(time)} ${state.clock(time)}`;
 
-// Why there is no moon to see between sunset and 22:00.
+// Why there is no moon to see between dusk and dawn.
 const moonAbsence = (evening) => {
-    const { moon: { rise, set }, ends, sunset, noon } = evening;
+    const { moon: { rise, set }, dawn, sunset, noon } = evening;
     const at = (time) => `at ${state.clock(time)}${state.dates.day(time) === state.dates.day(noon) ? '' : ` on ${state.dates.weekday(time)}`}`;
-    if (rise !== null && rise >= ends) return `The moon rises ${at(rise)}`;
+    if (rise !== null && rise >= dawn) return `The moon rises ${at(rise)}`;
     if (set !== null && sunset !== null && set < sunset + 90 * 60) return `The moon sets ${at(set)}`;
-    return 'The moon stays below 15° until 22:00';
+    return 'The moon stays below 15° while it is dark';
 };
 
 const showMoonTimes = (evening) => {
@@ -438,11 +437,12 @@ const problemWith = ({ weather, targets }) => {
 
 const answerFor = (evening, index) => {
     const verdict = verdictFor(evening.score);
-    const when = index === 0 ? 'tonight' : `on ${eveningName(index)}`;
+    const day = index === 0 ? 'tonight' : `on ${eveningName(index)}`;
+    const when = `${evening.isLate && verdict !== 'no' ? 'late ' : ''}${day}`;
     if (!evening.hasTargets && !hasPlanets()) return [`No moon ${when}`, `${moonAbsence(evening)}. ${nextYes(index)}`];
     if (!evening.hasTargets) {
         const isQuiet = state.evenings.every(({ hasTargets }) => !hasTargets);
-        return [`Nothing up ${when}`, isQuiet ? 'Nothing is up before 22:00 this week' : `Nothing is up before 22:00. ${nextYes(index)}`];
+        return [`Nothing up ${when}`, isQuiet ? 'Nothing is up while it is dark this week' : `Nothing is up while it is dark. ${nextYes(index)}`];
     }
     const slot = evening.slots[evening.best];
     const reason = problemWith(slot);
@@ -461,14 +461,14 @@ const showEvening = (index, slotTime, target) => {
     $('advice').textContent = advice;
     [...$('nights').children].map((button, i) => button.setAttribute('aria-pressed', i === index));
 
-    const hasSlots = evening.hasTargets;
+    const hasSlots = evening.slots.length > 0;
     $('slot').hidden = !hasSlots;
     $('slot').max = Math.max(0, evening.slots.length - 1);
-    $('hint').hidden = evening.slots.length < 2 || !hasSlots || hasScrubbed();
-    $('hours').hidden = evening.slots.length === 0;
+    $('hint').hidden = evening.slots.length < 2 || hasScrubbed();
+    $('hours').hidden = !hasSlots;
     showMoonTimes(evening);
     $('guide').hidden = !hasSlots;
-    showHalo(hasSlots ? evening : { slots: [] });
+    showHalo(evening);
     const kept = evening.slots.findIndex(({ time }) => time === slotTime);
     showSlot(hasSlots ? (kept >= 0 ? kept : evening.best) : -1, target ?? null);
 };
@@ -476,7 +476,8 @@ const showEvening = (index, slotTime, target) => {
 const eveningButton = (evening, index) => {
     const verdict = verdictFor(evening.score);
     const target = evening.slots[evening.best]?.targets[0]?.name;
-    const label = evening.hasTargets ? VERDICTS[verdict] : 'None';
+    const isLate = evening.isLate && verdict !== 'no';
+    const label = isLate ? 'Late' : evening.hasTargets ? VERDICTS[verdict] : 'None';
     return el(
         'button',
         [
@@ -487,7 +488,7 @@ const eveningButton = (evening, index) => {
         {
             type: 'button',
             className: verdict,
-            ariaLabel: `${eveningName(index)}, ${target ? `${label}, ${target}` : 'nothing up'}`,
+            ariaLabel: `${eveningName(index)}, ${target ? `${VERDICTS[verdict]}${isLate ? ' late' : ''}, ${target}` : 'nothing up'}`,
             onclick: () => showEvening(index),
         }
     );
@@ -723,6 +724,6 @@ if (remembered) {
     setPlace(remembered);
 } else {
     $('verdict').textContent = 'Moon and telescope forecast';
-    $('advice').textContent = 'Moon times and viewing conditions, hour by hour, for the next 8 evenings';
+    $('advice').textContent = 'Moon times and viewing conditions, hour by hour, for the next 8 nights';
     $('start').hidden = false;
 }

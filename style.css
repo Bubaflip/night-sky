@@ -84,7 +84,7 @@ header { padding: calc(env(safe-area-inset-top) + 10px) 20px 0; text-align: cent
 #rain .falling { opacity: .8; animation: fall var(--time) linear var(--delay) infinite; }
 @keyframes fall { from { top: 0; opacity: 0; } 15% { opacity: .85; } 75% { opacity: .85; } to { top: 100%; opacity: 0; } }
 
-/* The evening in half hours, fanned around the target from dusk to 22:00. */
+/* The night hour by hour, fanned around the target from dusk to dawn. */
 #halo { inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 #halo .grip { fill: none; stroke: transparent; stroke-width: 58; stroke-linecap: round; pointer-events: stroke; touch-action: none; cursor: grab; }
 #halo .bead image { transition: scale .25s var(--glide); animation: pop .5s var(--glide) backwards; animation-delay: calc(var(--i) * 30ms); }
