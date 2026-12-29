@@ -1,4 +1,4 @@
-import { bestIndex, scoreTarget } from './score.js';
+import { bestIndex, scoreTarget } from './score.js?v=3';
 
 const MINUTE = 60;
 const HOUR = 60 * MINUTE;

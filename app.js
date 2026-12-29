@@ -1,6 +1,6 @@
-import { getForecast, searchPlaces } from './api.js';
-import { ALL_TARGETS, buildEvenings, moonEvenings, moonPhase, nextPlanet, toHours } from './evenings.js';
-import { bestIndex, effectiveCloud, verdictFor } from './score.js';
+import { getForecast, searchPlaces } from './api.js?v=3';
+import { ALL_TARGETS, buildEvenings, moonEvenings, moonPhase, nextPlanet, toHours } from './evenings.js?v=3';
+import { bestIndex, effectiveCloud, verdictFor } from './score.js?v=3';
 
 const PLACE_KEY = 'night-sky:place';
 const PLANETS_KEY = 'night-sky:planets';

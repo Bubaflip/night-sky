@@ -10,3 +10,5 @@ Sun and moon: [astronomy-engine](https://github.com/cosinekitty/astronomy) 2.1.1
 
 Artwork: rendered in Blender by `art/render.py`, then converted to WebP in `img/`.
 Fonts: Reem Kufi and Afacad (SIL Open Font License), in `fonts/`.
+
+When changing any script or stylesheet, raise the `?v=` number everywhere it appears in `index.html`, `app.js` and `evenings.js`. Otherwise phones can mix old and new files for a while after an update.
