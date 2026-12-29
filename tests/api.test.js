@@ -36,7 +36,7 @@ test('caches for an hour, force bypasses, old places are pruned', async () => {
     await getForecast(PLACE, { storage, now: HOUR - 1, force: true });
     assert.equal(stub.mock.callCount(), 2);
     await getForecast({ latitude: 1, longitude: 1 }, { storage, now: 3 * HOUR });
-    assert.deepEqual(Object.keys(storage), ['night-sky:forecast:1.00,1.00']);
+    assert.deepEqual(Object.keys(storage), ['night-sky:forecast-2:1.00,1.00']);
     mock.restoreAll();
 });
 
@@ -54,7 +54,7 @@ test('falls back to the saved forecast, and throws without one', async () => {
 
 test('rejects malformed forecasts', () => {
     assert.throws(() => parseForecast({}));
-    assert.throws(() => parseForecast({ ...BODY, hourly: { ...BODY.hourly, visibility: [1] } }));
+    assert.throws(() => parseForecast({ ...BODY, hourly: { ...BODY.hourly, wind_speed_250hPa: [1] } }));
     const text = BODY.hourly.time.map(() => 'x');
     assert.throws(() => parseForecast({ ...BODY, hourly: { ...BODY.hourly, cloud_cover: text } }));
 });

@@ -1,6 +1,6 @@
 const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
 const SEARCH_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-const CACHE_PREFIX = 'night-sky:forecast:';
+const CACHE_PREFIX = 'night-sky:forecast-2:';
 const MAX_AGE_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 15000;
 
@@ -15,7 +15,7 @@ const VARIABLES = [
     'precipitation_probability',
     'temperature_2m',
     'dew_point_2m',
-    'visibility',
+    'wind_speed_250hPa',
 ];
 
 const isNumber = Number.isFinite;
@@ -76,7 +76,7 @@ const readCache = (key, storage) => {
 const writeCache = (key, entry, storage, now) => {
     try {
         Object.keys(storage)
-            .filter((other) => other.startsWith(CACHE_PREFIX) && other !== key)
+            .filter((other) => other.startsWith('night-sky:forecast') && other !== key)
             .filter((other) => !(now - readCache(other, storage)?.savedAt < MAX_AGE_MS))
             .map((other) => storage.removeItem(other));
         storage.setItem(key, JSON.stringify(entry));

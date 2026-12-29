@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; manifest-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
     <meta name="color-scheme" content="dark">
-    <meta name="theme-color" content="#000000">
+    <meta name="theme-color" content="#14315f">
     <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Night Sky">
     <title>Night Sky</title>
     <link rel="icon" type="image/png" href="icon-180.png">
@@ -19,20 +20,72 @@
 </head>
 <body>
     <main>
-        <h1 id="place">Night Sky</h1>
-        <p>
-            <button id="locate" type="button">Use my location</button>
-            <button id="refresh" type="button" hidden>Refresh</button>
-        </p>
-        <label for="search">Search for a city</label>
+        <header>
+            <button id="place" type="button" aria-haspopup="dialog" hidden></button>
+            <p id="status" role="status"></p>
+            <button id="retry" type="button" hidden>Refresh</button>
+        </header>
+
+        <section id="sky" aria-label="Forecast">
+            <div id="scene">
+                <svg id="stars" viewBox="0 0 100 100" aria-hidden="true"><circle cx="12" cy="4" r="0.4"/><circle cx="91" cy="14" r="0.3"/><circle cx="96" cy="3" r="0.35"/><circle cx="5" cy="17" r="0.35"/><circle cx="3" cy="82" r="0.4"/><circle cx="9" cy="88" r="0.28"/><circle cx="93" cy="86" r="0.4"/><circle cx="98" cy="78" r="0.28"/><circle cx="3.2" cy="84.7" r="0.28"/><circle cx="93.9" cy="86.8" r="0.35"/><circle cx="3.3" cy="66.1" r="0.35"/><circle cx="3.9" cy="5.5" r="0.28"/><circle cx="16.3" cy="89.5" r="0.5"/><circle cx="5.6" cy="16.4" r="0.35"/></svg>
+                <img id="target" alt="" width="780" height="780">
+                <div id="rain" aria-hidden="true"></div>
+                <div id="clouds" aria-hidden="true">
+                    <span><img src="img/cloud-2.webp" alt=""><img class="storm" src="img/cloud-2-rain.webp" alt=""></span>
+                    <span><img src="img/cloud-0.webp" alt=""><img class="storm" src="img/cloud-0-rain.webp" alt=""></span>
+                    <span><img src="img/cloud-1.webp" alt=""><img class="storm" src="img/cloud-1-rain.webp" alt=""></span>
+                    <span><img src="img/cloud-3.webp" alt=""><img class="storm" src="img/cloud-3-rain.webp" alt=""></span>
+                    <span><img src="img/cloud-2.webp" alt=""><img class="storm" src="img/cloud-2-rain.webp" alt=""></span>
+                    <span><img src="img/cloud-1.webp" alt=""><img class="storm" src="img/cloud-1-rain.webp" alt=""></span>
+                </div>
+                <input id="slot" type="range" min="0" value="0" aria-label="Time of the evening" hidden>
+                <svg id="halo" viewBox="-195 -195 390 390" aria-hidden="true"></svg>
+            </div>
+            <h1 id="verdict"></h1>
+            <p id="advice"></p>
+            <p id="hint" hidden>Slide around the circle to see each time</p>
+            <div id="targets" role="group" aria-label="What is up this evening"></div>
+            <div id="start" hidden>
+                <button id="start-locate" type="button">Use my location</button>
+                <button id="start-search" type="button">Search for a city</button>
+            </div>
+        </section>
+
+        <img id="hills" src="img/hills.webp" alt="" width="1800" height="648">
+
+        <section id="ground">
+            <p id="safety" hidden>Never point the telescope at the sun</p>
+            <label id="planets-row" hidden>Show planets too <input id="planets" type="checkbox" role="switch"></label>
+            <div id="nights" role="group" aria-label="Choose an evening"></div>
+            <details id="guide" hidden>
+                <summary id="guide-title"></summary>
+                <div id="guide-body"></div>
+            </details>
+            <details id="upcoming" hidden>
+                <summary>Next good moon evenings</summary>
+                <div id="upcoming-body"></div>
+            </details>
+            <details id="every-slot" hidden>
+                <summary>Every half hour</summary>
+                <div id="table" tabindex="0" role="region" aria-label="Every half hour of the evening"></div>
+            </details>
+            <details id="about">
+                <summary>About this forecast</summary>
+                <p id="updated"></p>
+                <button id="refresh" type="button" hidden>Refresh</button>
+                <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC&nbsp;BY&nbsp;4.0</a>. The app works out the rest itself.</p>
+            </details>
+        </section>
+    </main>
+
+    <dialog id="finder" aria-labelledby="finder-title">
+        <h2 id="finder-title">Where are you watching from?</h2>
+        <label for="search">City</label>
         <input id="search" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search">
         <ul id="results"></ul>
-        <p id="status" role="status">Use your location or search for a city to start.</p>
-        <div id="forecast"></div>
-    </main>
-    <footer>
-        <p id="updated"></p>
-        <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). Scores are calculated from it by this app.</p>
-    </footer>
+        <button id="locate" type="button">Use my location</button>
+        <button id="close" type="button">Close</button>
+    </dialog>
 </body>
 </html>
