@@ -104,3 +104,18 @@ test('moon only: planets never count, so an evening without the moon has no targ
     assert.ok(january.slots.every((slot) => names(slot).every((name) => name === 'Moon')));
     assert.equal(january.score, 100);
 });
+
+test('moon times: the pass under way at sunset, or else the next one', () => {
+    const at = (day) => build(LONDON, 'Europe/London', `${day}T00:00Z`, `${day}T12:00Z`)[0];
+    const waxing = at('2027-01-15');
+    assert.ok(waxing.moon.rise < waxing.sunset && waxing.moon.set > waxing.ends);
+    const waning = at('2026-12-29');
+    assert.ok(waning.moon.rise > waning.ends);
+    [waxing, waning].map(({ moon }) => assert.ok(moon.rise < moon.highest.time && moon.highest.time < moon.set && moon.highest.altitude > 0));
+});
+
+test('positions are listed for every slot, even when the moon is down', () => {
+    const [{ slots }] = build(LONDON, 'Europe/London', '2026-12-29T00:00Z', '2026-12-29T12:00Z', undefined, ['Moon']);
+    assert.ok(slots.length > 0);
+    assert.ok(slots.every(({ positions }) => positions[0].name === 'Moon' && positions[0].altitude < 15));
+});

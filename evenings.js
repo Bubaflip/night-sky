@@ -57,30 +57,56 @@ const createCalendar = (astronomy, { latitude, longitude }, timezone) => {
         return guess - offsetAt(guess - offsetAt(noon));
     };
 
+    const sunsetOf = (day) => {
+        const sunset = astronomy.SearchRiseSet('Sun', observer, -1, new Date(noonOf(day) * 1000), 0.6);
+        return sunset ? sunset.date.getTime() / 1000 : null;
+    };
+
     const slotTimes = (day) => {
-        const noon = noonOf(day);
         const end = clockTime(day, EVENING_ENDS);
-        const sunset = astronomy.SearchRiseSet('Sun', observer, -1, new Date(noon * 1000), 0.6);
+        const sunset = sunsetOf(day);
         const isDark = horizontal(astronomy, 'Sun', end, observer).altitude < 0;
         if (!sunset && !isDark) return [];
         // Waiting half an hour after sunset also keeps the telescope well away from the sun.
-        const start = sunset ? sunset.date.getTime() / 1000 + 30 * MINUTE : clockTime(day, POLAR_NIGHT_STARTS);
+        const start = sunset ? sunset + 30 * MINUTE : clockTime(day, POLAR_NIGHT_STARTS);
         const first = Math.ceil(start / SLOT) * SLOT;
         return Array.from({ length: Math.max(0, Math.floor((end - first) / SLOT)) }, (_, i) => first + i * SLOT);
+    };
+
+    const positionOf = (name, time) => {
+        const { altitude, azimuth } = horizontal(astronomy, name, time, observer);
+        return { name, altitude, azimuth };
+    };
+
+    // The moon's rise, highest point and set: the pass under way at sunset, or else the next one.
+    const moonTimes = (day) => {
+        const from = sunsetOf(day) ?? clockTime(day, POLAR_NIGHT_STARTS);
+        const search = (direction, time, days) => {
+            const found = astronomy.SearchRiseSet('Moon', observer, direction, new Date(time * 1000), days);
+            return found ? found.date.getTime() / 1000 : null;
+        };
+        const lastRise = search(1, from, -1.1);
+        const lastSet = search(-1, from, -1.1);
+        const isUp = lastRise !== null && (lastSet === null || lastRise > lastSet);
+        const rise = isUp ? lastRise : search(1, from, 1.1);
+        if (rise === null) return { rise, highest: null, set: search(-1, from, 1.1) };
+        const { time, hor } = astronomy.SearchHourAngle('Moon', observer, 0, new Date(rise * 1000));
+        return {
+            rise,
+            highest: { time: time.date.getTime() / 1000, altitude: hor.altitude },
+            set: search(-1, rise + MINUTE, 1.1),
+        };
     };
 
     const visibleAt = (time, names) => {
         const sun = horizontal(astronomy, 'Sun', time, observer).altitude;
         return names
             .filter((name) => sun < SUN_LIMITS[name])
-            .map((name) => {
-                const { altitude, azimuth } = horizontal(astronomy, name, time, observer);
-                return { name, altitude, azimuth };
-            })
+            .map((name) => positionOf(name, time))
             .filter(({ altitude }) => altitude >= LOWEST);
     };
 
-    return { dayOf, noonOf, slotTimes, visibleAt, endOf: (day) => clockTime(day, EVENING_ENDS) };
+    return { dayOf, noonOf, sunsetOf, moonTimes, positionOf, slotTimes, visibleAt, endOf: (day) => clockTime(day, EVENING_ENDS) };
 };
 
 const REQUIRED = ['cloudLow', 'cloudMid', 'cloudHigh', 'wind', 'humidity', 'rain'];
@@ -125,11 +151,15 @@ export const buildEvenings = (astronomy, place, timezone, hours, now, names) => 
                         .visibleAt(time, names)
                         .map((target) => ({ ...target, score: scoreTarget(target, weather, phase) }))
                         .sort((a, b) => b.score - a.score);
-                    return { time, weather, targets, score: targets[0]?.score ?? 0 };
+                    const positions = names.map((name) => calendar.positionOf(name, time));
+                    return { time, weather, targets, positions, score: targets[0]?.score ?? 0 };
                 });
             const best = bestIndex(slots);
             return {
                 noon: calendar.noonOf(day),
+                ends: calendar.endOf(day),
+                sunset: calendar.sunsetOf(day),
+                moon: calendar.moonTimes(day),
                 slots,
                 best,
                 score: slots[best]?.score ?? 0,

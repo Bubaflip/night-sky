@@ -102,6 +102,9 @@ header { padding: calc(env(safe-area-inset-top) + 10px) 20px 0; text-align: cent
 
 h1 { margin: -14px 16px 0; font: 500 42px/1.15 var(--display); word-spacing: .08em; text-wrap: balance; position: relative; }
 #advice { max-width: 34ch; margin: 4px auto 0; padding: 0 16px; font-size: 19px; text-wrap: balance; }
+#moon-times { display: grid; grid-template-columns: repeat(3, 1fr); width: min(100% - 24px, 400px); margin: 12px auto 0; font-variant-numeric: tabular-nums; }
+#moon-times dt { color: var(--cloud); font-size: 16px; line-height: 1.2; }
+#moon-times dd { margin: 0; font-size: 20px; line-height: 1.25; }
 #hint { margin-top: 6px; color: var(--cloud); }
 #targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 #targets button { min-height: 44px; padding: 0 18px; border-radius: 22px; background: rgb(185 207 238 / .16); font-size: 18px; }
@@ -123,8 +126,7 @@ h1 { margin: -14px 16px 0; font: 500 42px/1.15 var(--display); word-spacing: .08
 #nights { display: grid; grid-template-columns: minmax(0, 1.3fr) repeat(7, minmax(0, 1fr)); }
 #nights button { display: grid; justify-items: center; gap: 5px; padding: 9px 0 7px; border-radius: 22px; font-size: 15px; line-height: 1.1; }
 #nights button[aria-pressed='true'] { background: #35588d; }
-#nights b { font: 500 16px/1.1 var(--display); }
-#nights .maybe b { font: 600 15px/17.6px 'Afacad', system-ui, sans-serif; }
+#nights b { font-size: 15px; font-weight: 600; }
 #nights .yes b { color: var(--moon); }
 #nights .no b { color: var(--cloud); }
 #nights img { width: min(34px, 8.4vw); aspect-ratio: 1; }
@@ -142,22 +144,26 @@ h1 { margin: -14px 16px 0; font: 500 42px/1.15 var(--display); word-spacing: .08
 #upcoming p { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 18px; }
 #upcoming .phase, #upcoming img { flex: none; width: 38px; aspect-ratio: 1; }
 
-#nights + details { margin-top: 18px; }
+#hours { margin-top: 22px; }
+#hours h2 { font: 500 22px/1.2 var(--display); word-spacing: .08em; }
+#moon-phase { margin: 2px 0 6px; color: var(--cloud); }
 details[open] { padding-bottom: 18px; }
 summary { min-height: 50px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 18px; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 summary::after { content: ''; width: 7px; height: 7px; border: solid var(--cloud); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; margin-bottom: 4px; }
 details[open] summary::after { transform: rotate(225deg); margin-bottom: -4px; }
 #table { overflow-x: auto; }
-table { border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
-th, td { padding: 7px 10px; text-align: right; white-space: nowrap; font-weight: 400; }
+table { width: 100%; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 5px; text-align: right; white-space: nowrap; font-weight: 400; }
 thead th { color: var(--cloud); }
 th:first-child { position: sticky; left: 0; padding-left: 0; text-align: left; background: var(--ground); }
+tr > :last-child { padding-right: 0; }
 tbody .yes td:nth-child(2) { color: var(--moon); }
+tbody .chosen > * { font-weight: 700; }
 
 #about { color: var(--cloud); font-size: 16px; }
 #about summary { color: var(--text); }
-#safety { text-align: center; color: var(--moon); font-size: 16px; }
+#safety { margin-block: 14px 6px; text-align: center; color: var(--moon); font-size: 16px; }
 #retry { color: var(--moon); text-decoration: underline; text-underline-offset: 3px; }
 #refresh { padding: 0; color: var(--text); font-size: 17px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 

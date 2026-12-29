@@ -44,6 +44,7 @@
             </div>
             <h1 id="verdict"></h1>
             <p id="advice"></p>
+            <dl id="moon-times" hidden></dl>
             <p id="hint" hidden>Slide around the circle to see each time</p>
             <div id="targets" role="group" aria-label="What is up this evening"></div>
             <div id="start" hidden>
@@ -55,9 +56,14 @@
         <img id="hills" src="img/hills.webp" alt="" width="1800" height="648">
 
         <section id="ground">
-            <p id="safety" hidden>Never point the telescope at the sun</p>
             <label id="planets-row" hidden>Show planets too <input id="planets" type="checkbox" role="switch"></label>
             <div id="nights" role="group" aria-label="Choose an evening"></div>
+            <section id="hours" hidden>
+                <h2>Hour by hour</h2>
+                <p id="moon-phase"></p>
+                <div id="table" tabindex="0" role="region" aria-label="Hour by hour"></div>
+            </section>
+            <p id="safety" hidden>Never point the telescope at the sun</p>
             <details id="guide" hidden>
                 <summary id="guide-title"></summary>
                 <div id="guide-body"></div>
@@ -65,10 +71,6 @@
             <details id="upcoming" hidden>
                 <summary>Next good moon evenings</summary>
                 <div id="upcoming-body"></div>
-            </details>
-            <details id="every-slot" hidden>
-                <summary>Every half hour</summary>
-                <div id="table" tabindex="0" role="region" aria-label="Every half hour of the evening"></div>
             </details>
             <details id="about">
                 <summary>About this forecast</summary>

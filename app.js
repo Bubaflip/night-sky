@@ -6,7 +6,6 @@ const PLACE_KEY = 'night-sky:place';
 const PLANETS_KEY = 'night-sky:planets';
 const SCRUBBED_KEY = 'night-sky:scrubbed';
 const SEARCH_DELAY_MS = 300;
-const COLUMNS = ['Time', 'Go?', 'See', 'Cloud', 'Wind', 'Rain', 'Air'];
 const PHASE_COUNT = 30;
 // Cloud cover (0 to 1) at which each cloud drifts in front of the moon.
 const CLOUD_THRESHOLDS = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
@@ -19,8 +18,9 @@ const RAIN_STARTS = 20;
 const RAIN_HEAVY = 80;
 // The ring tilts, in degrees, that Saturn was rendered at.
 const RING_TILTS = [2, 7, 13, 20, 26];
+const COMPASS_SHORT = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 const COMPASS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
-const VERDICTS = { yes: 'Yes', maybe: 'Maybe', no: 'No' };
+const VERDICTS = { yes: 'Good', maybe: 'Fair', no: 'Poor' };
 const BEADS = { yes: 'good', maybe: 'mixed', no: 'poor' };
 
 const $ = (id) => document.getElementById(id);
@@ -47,43 +47,41 @@ const formatter = (timeZone, options) => {
 const percent = (value) => `${Math.round(value)}%`;
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
-const fogRisk = ({ temperature, dewPoint }) => {
+const dewRisk = ({ temperature, dewPoint }) => {
     if (temperature === null || dewPoint === null) return 'Unknown';
     const spread = temperature - dewPoint;
     return spread < 2 ? 'High' : spread < 4 ? 'Medium' : 'Low';
 };
 
-// Fast wind high up makes the air shimmer.
-const airText = ({ jet }) => (jet === null ? 'Unknown' : jet < 90 ? 'Steady' : jet < 160 ? 'Fair' : 'Shaky');
+// Fast wind high up makes the air shimmer, which blurs the view.
+const seeingText = ({ jet }) => (jet === null ? 'Unknown' : jet < 90 ? 'Good' : jet < 160 ? 'Fair' : 'Poor');
 const cloudText = ({ cloud }) => (cloud === null ? 'Unknown' : percent(cloud));
 const windText = ({ wind }) => `${Math.round(wind)} km/h`;
-const directionOf = ({ azimuth }) => COMPASS[Math.round(azimuth / 45) % 8];
-// A fist held at arm's length covers about 10 degrees of sky.
-const heightOf = ({ altitude }) => `${Math.round(altitude / 10)} fists up`;
+const compass = (names, azimuth) => names[Math.round(azimuth / 45) % 8];
+const directionOf = ({ azimuth }) => compass(COMPASS, azimuth);
+const heightOf = ({ altitude }) => `${Math.round(altitude)}°`;
+const positionText = (position) =>
+    position.altitude < 0 ? 'Down' : `${heightOf(position)} ${compass(COMPASS_SHORT, position.azimuth)}`;
 const spoken = (name) => (name === 'Moon' ? 'the moon' : name);
 
-const thingToFind = (name, { moonFraction, ringTilt }) => {
+const whatToExpect = (name, { moonFraction, ringTilt }) => {
     if (name === 'Moon') {
-        if (moonFraction < 0.3) return 'Can you see the dark part glowing faintly? That is light bouncing off the Earth.';
-        if (moonFraction < 0.9) return 'Follow the line between light and dark. Can you find a crater full of shadow?';
-        return 'It is very bright! Can you find a crater with white lines splashing out of it?';
-    }
-    if (name === 'Saturn') {
-        return ringTilt < 9
-            ? 'The rings are almost sideways. Can you see a thin line sticking out on both sides?'
-            : 'Can you see the rings sticking out like little ears?';
+        if (moonFraction < 0.3) return 'Look along the terminator, the line between light and dark, for craters. The dark side may show earthshine.';
+        if (moonFraction < 0.9) return 'Shadows are longest along the terminator, the line between light and dark, so craters stand out most there.';
+        return 'There are few shadows, so craters look flat. Look for the bright rays around Tycho and Copernicus.';
     }
     return {
-        Jupiter: 'Look for tiny dots in a line beside it. Those are its moons. How many can you count, up to four?',
-        Venus: 'It has shapes like the moon does. Is it round, half or a crescent?',
-        Mars: 'It is a tiny dot. What colour is it?',
+        Saturn: `The rings are tilted ${Math.round(ringTilt)}°${ringTilt < 9 ? ', so they look thin' : ''}.`,
+        Jupiter: 'Up to four moons show as dots in a line beside it.',
+        Venus: 'It shows a phase, like the moon.',
+        Mars: 'It is too small to show any detail in this telescope.',
     }[name];
 };
 
 const eyepieceFor = (name) =>
     name === 'Moon'
-        ? 'Start with the 20\u00a0mm eyepiece. The 4\u00a0mm shows more detail, but it is blurrier.'
-        : 'Find it with the 20\u00a0mm eyepiece first, then try the 4\u00a0mm. It soon drifts out of view, so be quick!';
+        ? 'Start with the 20\u00a0mm eyepiece. The 4\u00a0mm shows more detail, but is softer.'
+        : 'Centre it with the 20\u00a0mm eyepiece, then switch to the 4\u00a0mm. It drifts out of view quickly.';
 
 const read = (key) => {
     try {
@@ -270,37 +268,38 @@ const showHalo = ({ slots, best }) => {
 
 const phaseName = (phase) =>
     phase < 0.03 || phase > 0.97 ? 'New moon'
-    : phase < 0.21 || phase > 0.79 ? 'Crescent moon'
-    : phase < 0.29 || phase > 0.71 ? 'Half moon'
-    : phase < 0.47 || phase > 0.53 ? 'Nearly full moon'
-    : 'Full moon';
-
-const noteFor = (evening) => (state.target === 'Moon' ? phaseName(evening.moonPhase) : (state.target ?? 'Nothing up'));
+    : phase < 0.22 ? 'Waxing crescent'
+    : phase < 0.28 ? 'First quarter'
+    : phase < 0.47 ? 'Waxing gibbous'
+    : phase < 0.53 ? 'Full moon'
+    : phase < 0.72 ? 'Waning gibbous'
+    : phase < 0.78 ? 'Last quarter'
+    : 'Waning crescent';
 
 const fact = (name, value) => el('div', [el('dt', name), el('dd', value)]);
 
 const showGuide = (evening, { weather, targets }) => {
     const target = targets.find(({ name }) => name === state.target);
     const direction = target && directionOf(target);
-    $('guide-title').textContent = target ? `How to find ${spoken(target.name)}` : 'Nothing to point at yet';
+    $('guide-title').textContent = target ? `Observing ${spoken(target.name)}` : 'Nothing up at this time';
     $('guide-body').replaceChildren(
         ...(target
             ? [
                   el('dl', [
-                      fact('Look', direction[0].toUpperCase() + direction.slice(1)),
+                      fact('Direction', direction[0].toUpperCase() + direction.slice(1)),
                       fact('Height', heightOf(target)),
                       fact('At', $('chosen-time').textContent),
                   ], { className: 'look' }),
-                  el('p', thingToFind(target.name, evening), { className: 'find' }),
-                  el('p', `${eyepieceFor(target.name)} The telescope flips the picture, so things look upside down.`, { className: 'tip' }),
+                  el('p', whatToExpect(target.name, evening), { className: 'find' }),
+                  el('p', `${eyepieceFor(target.name)} The telescope shows everything upside down.`, { className: 'tip' }),
               ]
-            : [el('p', 'Slide to another time, or try another evening.', { className: 'find' })]),
+            : [el('p', 'Choose another time or evening.', { className: 'find' })]),
         el('dl', [
             fact('Cloud', cloudText(weather)),
             fact('Rain', percent(weather.rain)),
             fact('Wind', windText(weather)),
-            fact('Air', airText(weather)),
-            fact('Lens fog', fogRisk(weather)),
+            fact('Seeing', seeingText(weather)),
+            fact('Dew risk', dewRisk(weather)),
         ], { className: 'weather' })
     );
 };
@@ -326,6 +325,34 @@ const showTargets = (evening) => {
     );
 };
 
+// One row per hour of forecast, showing where the chosen target is.
+const showTable = ({ slots }) => {
+    const name = state.target ?? 'Moon';
+    const chosen = slots[state.slot]?.weather;
+    const rows = slots.filter(({ weather }, i) => weather !== slots[i - 1]?.weather);
+    $('table').replaceChildren(
+        el('table', [
+            el('thead', el('tr', ['Time', 'View', name, 'Cloud', 'Rain', 'Wind', 'Temp'].map((text) => el('th', text, { scope: 'col' })))),
+            el('tbody', rows.map(({ time, weather, positions }) => {
+                // The better half of the hour counts.
+                const score = Math.max(...slots.filter((slot) => slot.weather === weather).map((slot) => scoreAt(slot, name)));
+                const verdict = verdictFor(score);
+                return el('tr', [
+                    el('th', state.clock(time), { scope: 'row' }),
+                    ...[
+                        score >= 0 ? VERDICTS[verdict] : '–',
+                        positionText(positions.find((position) => position.name === name)),
+                        cloudText(weather),
+                        percent(weather.rain),
+                        windText(weather),
+                        weather.temperature === null ? '–' : `${Math.round(weather.temperature)}°`,
+                    ].map((cell) => el('td', cell)),
+                ], { className: `${verdict}${weather === chosen ? ' chosen' : ''}` });
+            })),
+        ])
+    );
+};
+
 // Keeps the chosen target while sliding, for as long as it is up.
 const showSlot = (index, wanted = state.target) => {
     const evening = state.evenings[state.evening];
@@ -334,6 +361,7 @@ const showSlot = (index, wanted = state.target) => {
     if (!slot) {
         state.target = null;
         $('targets').replaceChildren();
+        showTable(evening);
         showTarget(null, evening);
         // Nothing to slide through, but the sky still shows the evening's weather.
         const weather = evening.slots[Math.floor(evening.slots.length / 2)]?.weather;
@@ -345,7 +373,8 @@ const showSlot = (index, wanted = state.target) => {
     const time = state.clock(slot.time);
     const isBest = index === evening.best && slot.score > 0;
     const bestNote = verdictFor(slot.score) === 'no' ? 'Best chance' : 'Best time';
-    const note = isBest ? bestNote : noteFor(evening);
+    const position = slot.positions.find(({ name }) => name === (state.target ?? 'Moon'));
+    const note = isBest ? bestNote : `${position.name} ${positionText(position).replace('Down', 'is down')}`;
     [...$('halo').querySelectorAll('.bead')].map((bead, i) => bead.classList.toggle('chosen', i === index));
     $('chosen-time').textContent = time;
     $('chosen-note').textContent = note;
@@ -354,45 +383,49 @@ const showSlot = (index, wanted = state.target) => {
     showTarget(state.target, evening);
     showTargets(evening);
     showGuide(evening, slot);
+    showTable(evening);
     showWeather((slot.weather.cloud ?? 0) / 100, slot.weather.rain);
-};
-
-const slotRow = ({ time, weather, targets, score }) => {
-    const verdict = verdictFor(score);
-    return el(
-        'tr',
-        [
-            el('th', state.clock(time), { scope: 'row' }),
-            ...[
-                VERDICTS[verdict],
-                targets.map(({ name }) => name).join(', ') || 'Nothing',
-                cloudText(weather),
-                windText(weather),
-                percent(weather.rain),
-                airText(weather),
-            ].map((cell) => el('td', cell)),
-        ],
-        { className: verdict }
-    );
 };
 
 const eveningName = (index) => (index === 0 ? 'Tonight' : state.dates.weekday(state.evenings[index].noon));
 
 const nextYes = (from) => {
     const index = state.evenings.findIndex(({ score }, i) => i > from && verdictFor(score) === 'yes');
-    if (index !== -1) return `Next good one: ${eveningName(index)}`;
+    if (index !== -1) return `Next good evening: ${eveningName(index)}`;
     const next = state.upcoming.moons.find(({ start }) => start > state.evenings.at(-1).noon);
     const isMoonDue = state.upcoming.moons[0]?.start <= state.evenings.at(-1).noon;
     return next && !isMoonDue && !hasPlanets()
-        ? `Next good moon: ${state.dates.day(next.start)}`
+        ? `Next good moon evening: ${state.dates.day(next.start)}`
         : 'No clear evening in the forecast yet';
 };
 
+// Adds the weekday when a time falls on another date than the evening itself.
+const eveningTime = (time, { noon }) =>
+    state.dates.day(time) === state.dates.day(noon) ? state.clock(time) : `${state.dates.short(time)} ${state.clock(time)}`;
+
 // Why there is no moon to see between sunset and 22:00.
-const moonAbsence = (phase) =>
-    phase > 0.92 || phase < 0.12 ? 'It is too close to the sun'
-    : phase > 0.52 ? 'It rises too late'
-    : 'It stays too low';
+const moonAbsence = (evening) => {
+    const { moon: { rise, set }, ends, sunset, noon } = evening;
+    const at = (time) => `at ${state.clock(time)}${state.dates.day(time) === state.dates.day(noon) ? '' : ` on ${state.dates.weekday(time)}`}`;
+    if (rise !== null && rise >= ends) return `The moon rises ${at(rise)}`;
+    if (set !== null && sunset !== null && set < sunset + 90 * 60) return `The moon sets ${at(set)}`;
+    return 'The moon stays below 15° until 22:00';
+};
+
+const showMoonTimes = (evening) => {
+    const { moon: { rise, highest, set }, sunset } = evening;
+    const timeOr = (time) => (time === null ? 'None' : eveningTime(time, evening));
+    $('moon-times').replaceChildren(
+        fact('Moonrise', timeOr(rise)),
+        fact(highest ? `Highest, ${heightOf(highest)}` : 'Highest', timeOr(highest?.time ?? null)),
+        fact('Moonset', timeOr(set))
+    );
+    $('moon-times').hidden = false;
+    $('moon-phase').textContent = [
+        `${phaseName(evening.moonPhase)}, ${percent(evening.moonFraction * 100)} lit`,
+        ...(sunset === null ? [] : [`Sunset ${state.clock(sunset)}`]),
+    ].join('. ');
+};
 
 // The main thing in the way of a good view.
 const problemWith = ({ weather, targets }) => {
@@ -400,29 +433,24 @@ const problemWith = ({ weather, targets }) => {
     if (effectiveCloud(weather) >= 30) return 'it is cloudy';
     if (weather.wind >= 20) return 'it is windy';
     if (targets[0].name === 'Mars') return 'Mars is only a dot';
-    return targets[0].altitude < 25 ? 'it is low in the sky' : 'the air is shaky';
+    return targets[0].altitude < 25 ? 'it is low in the sky' : 'the seeing is poor';
 };
 
 const answerFor = (evening, index) => {
-    const name = eveningName(index);
     const verdict = verdictFor(evening.score);
-    const not = index === 0 ? 'Not tonight' : `Not on ${name}`;
-    if (!evening.hasTargets && !hasPlanets()) {
-        const title = index === 0 ? 'No moon tonight' : `No moon on ${name}`;
-        return [title, `${moonAbsence(evening.moonPhase)}. ${nextYes(index)}`];
-    }
+    const when = index === 0 ? 'tonight' : `on ${eveningName(index)}`;
+    if (!evening.hasTargets && !hasPlanets()) return [`No moon ${when}`, `${moonAbsence(evening)}. ${nextYes(index)}`];
     if (!evening.hasTargets) {
         const isQuiet = state.evenings.every(({ hasTargets }) => !hasTargets);
-        return [not, isQuiet ? 'Nothing is up before 22:00 this week' : `Nothing is up before 22:00. ${nextYes(index)}`];
+        return [`Nothing up ${when}`, isQuiet ? 'Nothing is up before 22:00 this week' : `Nothing is up before 22:00. ${nextYes(index)}`];
     }
     const slot = evening.slots[evening.best];
     const reason = problemWith(slot);
-    if (verdict === 'no') return [not, `${reason[0].toUpperCase()}${reason.slice(1)}. ${nextYes(index)}`];
+    const title = `${VERDICTS[verdict]} ${when}`;
+    if (verdict === 'no') return [title, `${reason[0].toUpperCase()}${reason.slice(1)}. ${nextYes(index)}`];
     const [target] = slot.targets;
-    const where = `${name} at ${state.clock(slot.time)}, look ${directionOf(target)}`;
-    return verdict === 'yes'
-        ? [`Yes, ${spoken(target.name)}`, where]
-        : [`Maybe ${spoken(target.name)}`, `${where}, but ${reason}`];
+    const where = `${target.name} best at ${state.clock(slot.time)}, ${heightOf(target)} up in the ${directionOf(target)}`;
+    return [title, verdict === 'yes' ? where : `${where}, but ${reason}`];
 };
 
 const showEvening = (index, slotTime, target) => {
@@ -437,14 +465,9 @@ const showEvening = (index, slotTime, target) => {
     $('slot').hidden = !hasSlots;
     $('slot').max = Math.max(0, evening.slots.length - 1);
     $('hint').hidden = evening.slots.length < 2 || !hasSlots || hasScrubbed();
-    $('every-slot').hidden = !hasSlots;
+    $('hours').hidden = evening.slots.length === 0;
+    showMoonTimes(evening);
     $('guide').hidden = !hasSlots;
-    $('table').replaceChildren(
-        el('table', [
-            el('thead', el('tr', COLUMNS.map((name) => el('th', name, { scope: 'col' })))),
-            el('tbody', evening.slots.map(slotRow)),
-        ])
-    );
     showHalo(hasSlots ? evening : { slots: [] });
     const kept = evening.slots.findIndex(({ time }) => time === slotTime);
     showSlot(hasSlots ? (kept >= 0 ? kept : evening.best) : -1, target ?? null);
@@ -453,17 +476,18 @@ const showEvening = (index, slotTime, target) => {
 const eveningButton = (evening, index) => {
     const verdict = verdictFor(evening.score);
     const target = evening.slots[evening.best]?.targets[0]?.name;
+    const label = evening.hasTargets ? VERDICTS[verdict] : 'None';
     return el(
         'button',
         [
             el('span', index === 0 ? 'Tonight' : state.dates.short(evening.noon)),
             targetThumb(target, evening),
-            el('b', VERDICTS[verdict]),
+            el('b', label),
         ],
         {
             type: 'button',
             className: verdict,
-            ariaLabel: `${eveningName(index)}, ${VERDICTS[verdict]}, ${target ?? 'nothing up'}`,
+            ariaLabel: `${eveningName(index)}, ${target ? `${label}, ${target}` : 'nothing up'}`,
             onclick: () => showEvening(index),
         }
     );
@@ -538,7 +562,7 @@ const clearForecast = () => {
     [$('verdict'), $('advice'), $('updated')].map((node) => Object.assign(node, { textContent: '' }));
     $('slot').hidden = true;
     $('hint').hidden = true;
-    [$('every-slot'), $('guide'), $('upcoming'), $('planets-row'), $('safety'), $('retry')].map((node) => Object.assign(node, { hidden: true }));
+    [$('hours'), $('moon-times'), $('guide'), $('upcoming'), $('planets-row'), $('safety'), $('retry')].map((node) => Object.assign(node, { hidden: true }));
     $('target').className = 'moon';
     sweepMoon(moonPhase(globalThis.Astronomy, new Date()));
     showWeather(0, 0);
@@ -698,7 +722,7 @@ const remembered = readPlace();
 if (remembered) {
     setPlace(remembered);
 } else {
-    $('verdict').textContent = 'Can we see the moon?';
-    $('advice').textContent = 'The best evenings to point your telescope at the moon';
+    $('verdict').textContent = 'Moon and telescope forecast';
+    $('advice').textContent = 'Moon times and viewing conditions, hour by hour, for the next 8 evenings';
     $('start').hidden = false;
 }
