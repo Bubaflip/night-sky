@@ -1,0 +1,22 @@
+/* Legibility only. The design comes in a later phase. */
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: #000;
+    color: #eee;
+    font: 16px/1.5 system-ui, sans-serif;
+}
+main, footer { max-width: 640px; margin: 0 auto; }
+h1 { font-size: 22px; }
+a { color: inherit; }
+button, input { font: inherit; min-height: 44px; }
+label, input { display: block; width: 100%; }
+#results { list-style: none; padding: 0; }
+#results button { width: 100%; text-align: left; }
+summary { padding: 12px 0; cursor: pointer; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { padding: 6px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid #333; }
+th:first-child { position: sticky; left: 0; background: #000; }
+footer { margin-top: 32px; font-size: 13px; color: #aaa; }

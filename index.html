@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="referrer" content="no-referrer">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000000">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Night Sky">
+    <title>Night Sky</title>
+    <link rel="icon" type="image/png" href="icon-180.png">
+    <link rel="apple-touch-icon" href="icon-180.png">
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css">
+    <script src="vendor/astronomy.browser.min.js" defer></script>
+    <script src="app.js" type="module"></script>
+</head>
+<body>
+    <main>
+        <h1 id="place">Night Sky</h1>
+        <p>
+            <button id="locate" type="button">Use my location</button>
+            <button id="refresh" type="button" hidden>Refresh</button>
+        </p>
+        <label for="search">Search for a city</label>
+        <input id="search" type="search" autocomplete="off" autocorrect="off" enterkeyhint="search">
+        <ul id="results"></ul>
+        <p id="status" role="status">Use your location or search for a city to start.</p>
+        <div id="forecast"></div>
+    </main>
+    <footer>
+        <p id="updated"></p>
+        <p>Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>). Scores are calculated from it by this app.</p>
+    </footer>
+</body>
+</html>
